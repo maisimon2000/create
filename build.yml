@@ -1,0 +1,51 @@
+name: Build EXE
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:   # 允许手动点击触发
+
+jobs:
+  build:
+    runs-on: windows-latest   # 用 GitHub 的 Windows 环境
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install Tesseract + Chinese
+      run: |
+        choco install tesseract --yes
+        choco install tesseract-lang --yes
+      shell: cmd
+
+    - name: Install Python packages
+      run: |
+        pip install pyinstaller openpyxl Pillow pdfplumber pytesseract
+
+    - name: Update Tesseract path in spec
+      run: |
+        python -c "
+        import re
+        t = open('invoice_recognizer_onefile.spec', encoding='utf-8').read()
+        t = re.sub(r'TESSERACT_DIR\s*=\s*r\"[^\"]*\"',
+                   'TESSERACT_DIR = r\"C:\\\\Program Files\\\\Tesseract-OCR\"', t)
+        open('invoice_recognizer_onefile.spec', 'w', encoding='utf-8').write(t)
+        print('spec updated')
+        "
+
+    - name: Build EXE
+      run: |
+        pyinstaller invoice_recognizer_onefile.spec --clean
+
+    - name: Upload EXE
+      uses: actions/upload-artifact@v4
+      with:
+        name: 发票识别工具
+        path: dist/发票识别工具.exe
+        retention-days: 30
